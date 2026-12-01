@@ -14,6 +14,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-02
+
 - `doctor` finds hooks whose command quotes the script path (Windows: `\"…svalka.py\"`).
 - `doctor` compares the rules block by MAJOR.MINOR only: patch releases don't change the
   rules, so they no longer require refreshing every agent's instructions.

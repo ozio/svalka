@@ -6,13 +6,19 @@ scratch files, git worktrees) under `~/.agents-artifacts` ("Svalka"), not in ran
 folders. Full rules: `~/.agents-artifacts/README.md`; read it before your first write there.
 
 - Scopes: `shared/` (all agents), `<agent>/shared/` (this agent, all sessions),
-  `<agent>/sessions/<YYYY-MM-DD>_<session id>/` (this session). Use the session path a
-  SessionStart hook gave you, if any.
-- Lifetime classes inside each scope: `tmp/` (delete any time), `cache/` (deletable but
-  costly to rebuild), `work/` (lives while the session lives), `worktrees/`, `keep/`
-  (never auto-deleted). When unsure, pick the longer-lived one.
-- Each session folder has a `manifest.json` on the internal disk: task, cwd, project,
-  parent session, notable files, worktrees. Files on any other disk must be listed there.
+  `<agent>/sessions/<YYYY-MM-DD>_<session id>/` (this session). Use the session folder the
+  Svalka hook gave you, if any.
+- Lifetime classes inside each scope: `tmp/` (gone after a day), `cache/` (trimmed when the
+  disk is low), `work/` (gone 14 days after the session's last activity, or when its
+  conversation is deleted), `worktrees/`, `keep/` (never auto-deleted). Results the user
+  may want later go to `keep/`. When unsure, pick the longer-lived class.
+- `manifest.json` in the session folder: hooks fill most of it. You set `task` (one line a
+  person would recognise in a month) right after your first write, add a `note` to each
+  `keep/` file, and list any file on another disk (`volume`, `size`) and every git
+  worktree you create.
+- Delegating to another agent: put the line `svalka-parent: <agent>/<session id>` (the
+  hook shows it) in its task.
+- The hook lists earlier sessions in this project; read their `keep/` before redoing work.
 - Disks: `~/.agents-artifacts/volumes.toml` says which disks are internal or external and
   what each is not for; decide the rest yourself. Unlisted disks are allowed, then register
   them (README → "Adding a disk"). Never keep anything a running session depends on on an

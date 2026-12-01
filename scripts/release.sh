@@ -2,7 +2,7 @@
 # Cut a Svalka release: scripts/release.sh major|minor|patch [--dry-run]
 #
 # - bumps VERSION (SemVer)
-# - stamps the version into the svalka:begin marker of kit/rules-snippet.md
+# - stamps the version into the svalka:begin marker of skills/svalka/rules-snippet.md
 # - turns "## [Unreleased]" in CHANGELOG.md into "## [X.Y.Z] — YYYY-MM-DD"
 #   (and opens a fresh empty Unreleased section)
 # - commits, tags vX.Y.Z, pushes, creates a GitHub Release with that section as notes
@@ -15,7 +15,7 @@ case "$part" in major|minor|patch) ;; *) echo "usage: $0 major|minor|patch [--dr
 [ -z "$(git status --porcelain)" ] || { echo "working tree is not clean" >&2; exit 1; }
 [ "$(git branch --show-current)" = main ] || { echo "release from main only" >&2; exit 1; }
 
-old="$(tr -d '[:space:]' < VERSION)"
+old="$(tr -d '[:space:]' < skills/svalka/VERSION)"
 IFS=. read -r ma mi pa <<<"$old"
 case "$part" in
   major) new="$((ma + 1)).0.0" ;;
@@ -32,13 +32,13 @@ printf '%s' "$notes" | grep -q '\*\*Upgrade:\*\*' || { echo "CHANGELOG.md: [Unre
 echo "Svalka $old -> $new"
 if [ "$dry" = "--dry-run" ]; then printf '\n%s\n' "$notes"; exit 0; fi
 
-echo "$new" > VERSION
-sed -i.bak -E "s/<!-- svalka:begin v[0-9.]+/<!-- svalka:begin v$new/" kit/rules-snippet.md && rm kit/rules-snippet.md.bak
+echo "$new" > skills/svalka/VERSION
+sed -i.bak -E "s/<!-- svalka:begin v[0-9.]+/<!-- svalka:begin v$new/" skills/svalka/rules-snippet.md && rm skills/svalka/rules-snippet.md.bak
 awk -v v="$new" -v d="$today" '
   /^## \[Unreleased\]/ { print; print ""; print "## [" v "] — " d; next }
   { print }' CHANGELOG.md > CHANGELOG.md.tmp && mv CHANGELOG.md.tmp CHANGELOG.md
 
-git add VERSION kit/rules-snippet.md CHANGELOG.md
+git add skills/svalka/VERSION skills/svalka/rules-snippet.md CHANGELOG.md
 git commit -q -m "Release v$new"
 git tag -a "v$new" -m "Svalka v$new"
 git push -q origin main "v$new"

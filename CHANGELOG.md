@@ -14,6 +14,36 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- **Skill.** The kit moved to `skills/svalka/` with a `SKILL.md`, so
+  `npx skills add ozio/svalka -g` installs it; `INSTALL.md` there is the install / upgrade
+  procedure. `kit/` is gone; `VERSION` lives in `skills/svalka/`.
+- **One script, `bin/svalka.py`,** replaces `svalka-hook.py`: hooks `start` / `prompt` /
+  `end` and commands `ls`, `find`, `du`, `gc`, `doctor`, `install-hooks`.
+- **Manifests maintain themselves.** The `end` hook (Stop / SessionEnd) keeps
+  `last_active`, `inventory`, `transcript_path`, `machine`, `project_root` current and lists
+  every `keep/` file. Agents own `task`, notes, files on other disks and worktrees; the
+  rules say exactly when and how.
+- **Cleanup.** Deleted conversation → everything but `keep/` and the manifest; `work/` and
+  `worktrees/` 14 days after the last activity; `tmp/` after a day; `cache/` when a disk is
+  low (`min_free_gb`), least recently used first; worktrees only via git when nothing is
+  unpushed. Runs in the background from the SessionStart hook every 6 hours; `gc.log`.
+- **Memory across agents.** The SessionStart hook lists the latest sessions of any agent in
+  the same project with their task and `keep/` files.
+- **Delegation.** A `svalka-parent: <agent>/<id>` line in a task (or `SVALKA_PARENT`) links
+  the child session to its parent.
+- **Hooks for more agents.** `install-hooks` merges Svalka's hooks into Claude Code, Codex,
+  Qwen Code and Gemini CLI configs without touching other hooks. Grok runs the Claude Code
+  hooks itself; its sessions are recognised.
+- **Permissions.** Roots are `700`; `doctor` warns otherwise. Windows notes in README.
+- `machine` in every manifest.
+
+**Upgrade:** copy `skills/svalka/README.md` and `VERSION` to the root and
+`skills/svalka/bin/svalka.py` to `<root>/bin/svalka.py`; delete `<root>/bin/svalka-hook.py`;
+`chmod 700` the root (macOS / Linux); run `svalka.py install-hooks --python <python>` and,
+after the user's ok, `--apply` (it replaces the old `svalka-hook.py` entries); replace the
+rules block in every agent's global instructions with the new `rules-snippet.md`; run
+`svalka.py doctor`. Codex will ask to approve the changed hooks in `/hooks`.
+
 ## [0.1.0] — 2026-12-02
 
 First release.

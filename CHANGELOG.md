@@ -14,6 +14,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-12-02
+
 - **Skill.** The kit moved to `skills/svalka/` with a `SKILL.md`, so
   `npx skills add ozio/svalka -g` installs it; `INSTALL.md` there is the install / upgrade
   procedure. `kit/` is gone; `VERSION` lives in `skills/svalka/`.

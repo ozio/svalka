@@ -14,6 +14,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-02
+
 - **Resources outside the folders.** Simulators, emulators, containers, processes, branches,
   cloud resources: marked (`svalka-<agent>-<sid8>-<purpose>` or `svalka.session` label) and
   recorded in the manifest's new `resources` list with a lifetime (`tmp` / `work` /

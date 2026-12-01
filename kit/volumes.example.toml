@@ -1,0 +1,20 @@
+# Svalka disk registry. How to add a disk: see README.md → "Adding a disk".
+# Describes what each disk is NOT for; agents decide the rest themselves.
+
+[[volume]]
+id = "internal"
+root = "~/.agents-artifacts"
+kind = "internal"          # always available
+not_for = ["large reproducible data when free space is low"]
+note = "Main root: manifests always live here."
+
+# Example external disk (replace uuid/root; on Windows root is like "D:/.agents-artifacts"):
+# [[volume]]
+# id = "archive"
+# uuid = "…"
+# root = "/mnt/archive/.agents-artifacts"
+# kind = "external"
+# not_for = ["anything a running session cannot continue without",
+#            "manifests (they always live on the internal disk)",
+#            "the user's own folders on this disk outside .agents-artifacts"]
+# note = "…"

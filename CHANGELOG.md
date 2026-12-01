@@ -14,6 +14,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.2.1] — 2026-12-02
+
 - Windows: `uuid` may be a bare GUID, `{GUID}` or the full `\\?\Volume{GUID}\` path.
 - Windows: output never crashes on a legacy code page (UTF-8 for pipes, replacement
   characters on consoles); `ls` / `find` with Cyrillic tasks over SSH work.

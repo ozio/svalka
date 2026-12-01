@@ -82,6 +82,9 @@ below only explain the example; the file is plain JSON.)
   ],
   "worktrees": [                              // YOU
     {"path": "worktrees/foo-fix-login", "repo": "~/Projects/foo", "branch": "fix-login"}
+  ],
+  "resources": [                              // YOU, or `svalka.py sim create` / `res add`
+    {"kind": "simctl", "id": "C2CD57AA-…", "name": "svalka-claude-3f9c2a7e-login-screen", "lifetime": "work"}
   ]
 }
 ```
@@ -97,6 +100,8 @@ Your part, every time:
   and `size`, so it can be found when that disk is unplugged.
 - **`worktrees`**: every git worktree you create, wherever it lives, with `repo` and
   `branch`; also ones a tool created for you elsewhere.
+- **`resources`**: everything you create that isn't a file in a folder; see "Resources
+  outside the folders".
 
 Edit the manifest as JSON (read, change, write back); never drop fields you didn't set.
 `missing: true` on a file means hooks found it gone.
@@ -123,6 +128,58 @@ The SessionStart hook lists the latest sessions of any agent with the same proje
 read its `manifest.json` and `keep/` before redoing work. This is why `task` and notes
 matter.
 
+## Resources outside the folders
+
+Some artifacts can't be files in a folder: simulators and emulators, containers, background
+processes, branches, terminal sessions, cloud resources. They are still the session's
+artifacts. Three rules, for any platform:
+
+1. **Mark it when you create it**, so its owner can be proved later:
+   - systems with labels or tags: `svalka.session=<agent>/<session id>` (and
+     `svalka.lifetime=<class>` if you like);
+   - systems with names only: `svalka-<agent>-<first 8 chars of session id>-<purpose>`.
+     `svalka.py res name --session <agent>/<id> --purpose <what>` prints it.
+2. **Record it in the manifest right away**, in `resources`:
+   ```json
+   {"kind": "docker", "id": "3fa2c1…", "name": "svalka-claude-3f9c2a7e-postgres",
+    "lifetime": "work", "note": "postgres for the API tests",
+    "cleanup": "docker rm -f 3fa2c1…"}
+   ```
+   `svalka.py res add --session <agent>/<id> --kind K --id ID [--name N] [--lifetime L]
+   [--note TEXT] [--cleanup CMD]` does it for you. `kind` is a short lower-case name of the
+   system; `id` is the system's own stable id (UDID, container id, PID, branch name, ARN);
+   `cleanup` is the exact command a person would run to remove it.
+3. **Pick a lifetime**: `tmp` (remove after a day of inactivity), `work` (remove with the
+   session: conversation deleted or 14 days idle), `keep` (never automatically: an emulator
+   the user keeps testing on, a deployed preview they asked for).
+
+Never mark, record or remove resources you didn't create. When you remove one yourself, run
+`svalka.py res rm --session … --id …` (or set `"removed": "<time>"` on it).
+
+**Kinds Svalka cleans up itself** (exactly, after checking the mark is still there):
+
+| kind | create with | checked by | removed by |
+|---|---|---|---|
+| `simctl` (iOS, watchOS, tvOS, visionOS simulators, macOS) | `svalka.py sim create --session <agent>/<id> --type "iPhone 17" [--runtime …] [--purpose …] [--lifetime …]` | UDID exists and the name still starts with `svalka-` | `simctl shutdown` + `simctl delete` |
+
+Always create simulators with `svalka.py sim create`: it names, records and returns the
+UDID in one step. A simulator that was renamed, or reused for something else, loses the mark
+and is never touched.
+
+**Every other kind** is listed by `svalka.py res ls`, shown by `gc` as "manual" with its
+`cleanup` command once its session is gone, and flagged by `doctor`; a person (or an agent
+asked to) removes it. Marking conventions for common ones:
+
+| kind | mark |
+|---|---|
+| `avd` (Android emulator) | AVD name `svalka-<agent>-<sid8>-<purpose>` |
+| `docker` (container, image, volume, network) | `--label svalka.session=<agent>/<id>`; name with the prefix too |
+| `process` (dev server, watcher) | record `id` = PID plus `"started": "<time>"` and the port in `note`; PIDs get reused |
+| `tmux` / `screen` | session name with the prefix |
+| `git-branch` | `svalka/<sid8>/<purpose>`; `id` = branch name, `note` = repo path |
+| `launchd` / `cron` / `systemd` | label or unit name with the prefix; always `lifetime: keep` unless told otherwise |
+| cloud (VMs, buckets, previews, DNS) | provider tags `svalka-session=<agent>/<id>`; tell the user, `lifetime: keep` unless told otherwise; it costs money |
+
 ## Cleanup
 
 `svalka.py gc` (dry run) / `svalka.py gc --apply`. The SessionStart hook also runs it in
@@ -138,6 +195,10 @@ the background at most every 6 hours. Removals are logged to `gc.log`.
   5% of the disk): `cache/` entries, least recently used first, until there is enough.
 - Git worktrees are removed only with `git worktree remove`, and only when nothing is
   uncommitted or unpushed; otherwise they stay and are reported.
+- **Resources** (see above): `simctl` ones are removed with their session or lifetime
+  (`tmp` after a day idle, `work` with `work/`); other kinds are reported once as "manual".
+  Marked simulators that no manifest lists are removed if the session in their name is
+  dead, otherwise only reported.
 - Safety: if more than half of the tracked sessions look deleted at once (an agent moved
   its transcripts), cleanup refuses and notes it in `gc.log`.
 
@@ -152,6 +213,8 @@ svalka.py du                                             space by disk / agent /
 svalka.py gc [--apply]                                   cleanup, dry run by default
 svalka.py doctor                                         check the installation
 svalka.py install-hooks [--apply] [--remove]             add Svalka hooks to installed agents
+svalka.py res ls [--all] | add | name | rm               resources outside the folders
+svalka.py sim create --session A/ID --type "iPhone 17"   marked, recorded iOS simulator
 ```
 
 Run them as `<python> ~/.agents-artifacts/bin/svalka.py …`.

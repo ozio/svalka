@@ -16,6 +16,10 @@ folders. Full rules: `~/.agents-artifacts/README.md`; read it before your first 
   person would recognise in a month) right after your first write, add a `note` to each
   `keep/` file, and list any file on another disk (`volume`, `size`) and every git
   worktree you create.
+- Things that can't be files (simulators, emulators, containers, processes, branches, cloud
+  resources): mark them (`svalka-<agent>-<sid8>-<purpose>` or a `svalka.session` label) and
+  record them in the manifest's `resources` with a lifetime. iOS simulators: create them
+  with `svalka.py sim create`, which does both.
 - Delegating to another agent: put the line `svalka-parent: <agent>/<session id>` (the
   hook shows it) in its task.
 - The hook lists earlier sessions in this project; read their `keep/` before redoing work.

@@ -15,6 +15,13 @@ Commands:
   svalka.py du                                             disk usage by disk / agent / class
   svalka.py gc [--apply] [--quiet]                         clean up (dry run by default)
   svalka.py doctor                                         check the installation
+  svalka.py res ls [--all]                                 resources outside the folders
+  svalka.py res add --session A/ID --kind K --id ID [--name N] [--lifetime tmp|work|keep]
+                    [--note TEXT] [--cleanup CMD]          record one
+  svalka.py res name --session A/ID --purpose P            the mark to name a resource with
+  svalka.py res rm --session A/ID --id ID                  delete (adapter kinds) and mark removed
+  svalka.py sim create --session A/ID --type "iPhone 17" [--runtime R] [--purpose P] [--lifetime L]
+                                                           marked, recorded iOS simulator
   svalka.py install-hooks [--apply] [--remove] [--python P] [--agents a,b]
                                                            add Svalka hooks to installed agents
   svalka.py version
@@ -767,10 +774,17 @@ def cmd_gc(args):
         # 5. cache/ under disk pressure, least recently used first.
         trim_cache(r, vol, plan, apply)
 
+    # 6. Resources outside the folders (simulators, containers, …).
+    gc_resources(states, idle_rel, plan, apply, notes)
+
     if apply:
         for d, m in all_m:
             rel = os.path.relpath(d, root_dir())
             if rel in states and m.get("state") != "dead":
+                try:
+                    m = read_json(os.path.join(d, "manifest.json"))   # resources may have changed
+                except Exception:
+                    continue
                 m["state"], m["cleaned"], m["cleaned_reason"] = "dead", iso(), states[rel][1]
                 try:
                     write_json(os.path.join(d, "manifest.json"), m)
@@ -876,6 +890,16 @@ def cmd_du(args):
             if total:
                 parts = "  ".join(f"{c} {human(b)}" for c, b in per.items() if b)
                 print(f"  {name:10} {human(total):>8}   {parts}")
+        if vid != "internal":
+            continue
+        for kind, a in ADAPTERS.items():
+            if not a.available():
+                continue
+            snap = a.snapshot()
+            live = [r for _, m in manifests() for r in m.get("resources") or []
+                    if r.get("kind") == kind and not r.get("removed") and a.status(r, snap) == "alive"]
+            if live:
+                print(f"  resources: {len(live)} {kind}, {human(sum(a.size(r, snap) for r in live))} outside the root")
 
 
 # ================================================================ doctor
@@ -983,10 +1007,297 @@ def cmd_doctor(args):
                 say("WARN", f"worktree recorded but gone: {wp}")
     if not broken:
         say("ok", "all manifests readable")
+    manual_dead = [r for _, m in manifests() if m.get("state") == "dead"
+                   for r in m.get("resources") or [] if not r.get("removed") and r.get("lifetime") != "keep"
+                   and not (ADAPTERS.get(r.get("kind")) and ADAPTERS[r["kind"]].available())]
+    for r in manual_dead:
+        say("WARN", f"resource of a cleaned session still recorded: {r.get('kind')} {r.get('name') or r.get('id')}"
+                    + (f" (cleanup: {r['cleanup']})" if r.get("cleanup") else ""))
+    for kind, a in ADAPTERS.items():
+        if not a.available():
+            continue
+        snap = a.snapshot()
+        recorded = {r.get("id") for _, m in manifests() for r in m.get("resources") or []}
+        for r in a.marked(snap):
+            if r["id"] not in recorded:
+                say("WARN", f"unrecorded {kind} with the Svalka mark: {r['name']} ({r['id']})")
     if missing_files:
         say("--", f"{missing_files} files listed in manifests no longer exist")
     print(f"\n{counts['ok']} ok, {counts['warn']} warnings")
     return 1 if counts["warn"] else 0
+
+
+# ================================================================ resources
+#
+# Artifacts that can't live in a folder (simulators, containers, processes, branches, cloud
+# things) are recorded in the session manifest under "resources" and carry a mark that
+# proves Svalka made them. Kinds with an adapter below are verified and cleaned up
+# automatically; every other kind is only reported, with the cleanup hint the agent wrote.
+# How to add an adapter: docs/RESOURCE-KINDS.md in the Svalka repository.
+
+RES_PREFIX = "svalka-"
+RES_LIFETIMES = ("tmp", "work", "keep")
+
+
+def slug(s, n=24):
+    return re.sub(r"[^a-z0-9]+", "-", str(s or "").lower()).strip("-")[:n] or "x"
+
+
+def res_name(agent, sid, purpose):
+    """The mark for systems that only have names: svalka-<agent>-<sid8>-<purpose>."""
+    return f"{RES_PREFIX}{slug(agent, 12)}-{safe_id(sid)[:8].lower()}-{slug(purpose)}"
+
+
+def parse_res_name(name):
+    m = re.match(r"^svalka-([a-z0-9]+)-([a-z0-9_]{1,8})-", str(name or ""))
+    return (m.group(1), m.group(2)) if m else (None, None)
+
+
+class SimctlAdapter:
+    """iOS / watchOS / tvOS / visionOS simulators (macOS, Xcode). Exact and deterministic:
+    a simulator is touched only if its UDID is recorded and its name still carries the mark."""
+    kind = "simctl"
+
+    def available(self):
+        return IS_MAC and bool(shutil.which("xcrun"))
+
+    def devices(self):
+        code, out = run(["xcrun", "simctl", "list", "devices", "-j"], timeout=30)
+        if code != 0:
+            return None
+        devs = {}
+        for runtime, items in json.loads(out).get("devices", {}).items():
+            for d in items:
+                devs[d["udid"]] = dict(d, runtime=runtime)
+        return devs
+
+    def status(self, r, devs=None):
+        devs = self.devices() if devs is None else devs
+        if devs is None:
+            return "unknown"
+        d = devs.get(r.get("id"))
+        if not d:
+            return "gone"
+        if d.get("name") != r.get("name") or not d.get("name", "").startswith(RES_PREFIX):
+            return "mismatch"                 # renamed or reused: never touch it
+        return "alive"
+
+    def size(self, r, devs=None):
+        devs = self.devices() if devs is None else devs
+        d = (devs or {}).get(r.get("id")) or {}
+        p = d.get("dataPath")
+        p = os.path.dirname(p) if p and os.path.basename(p) == "data" else p
+        return tree_size(p)[0] if p and os.path.isdir(p) else 0
+
+    def delete(self, r):
+        run(["xcrun", "simctl", "shutdown", r["id"]], timeout=60)
+        code, _ = run(["xcrun", "simctl", "delete", r["id"]], timeout=120)
+        return code == 0
+
+    snapshot = devices
+
+    def marked(self, devs=None):
+        devs = self.devices() if devs is None else devs
+        return [{"kind": self.kind, "id": u, "name": d["name"]}
+                for u, d in (devs or {}).items() if d.get("name", "").startswith(RES_PREFIX)]
+
+    def create(self, name, device_type, runtime=None):
+        cmd = ["xcrun", "simctl", "create", name, device_type] + ([runtime] if runtime else [])
+        code, out = run(cmd, timeout=120)
+        return out.strip() if code == 0 and out.strip() else None
+
+
+ADAPTERS = {a.kind: a for a in (SimctlAdapter(),)}
+
+
+def parse_session(spec):
+    agent, _, sid = str(spec or "").partition("/")
+    if not agent or not sid:
+        raise SystemExit("--session must look like <agent>/<session id>")
+    return agent, safe_id(sid)
+
+
+def session_manifest(agent, sid, create=True):
+    d = find_session(agent, sid) or new_session_path(agent, sid)
+    m = sync_manifest(d, agent, {"session_id": sid}, create=create)
+    return d, m
+
+
+def save_manifest(d, m):
+    write_json(os.path.join(d, "manifest.json"), m)
+
+
+def record_resource(agent, sid, res):
+    d, m = session_manifest(agent, sid)
+    if m is None:
+        raise SystemExit(f"can't read the manifest in {d}")
+    lst = [r for r in m.get("resources") or [] if r.get("id") != res["id"] or r.get("kind") != res["kind"]]
+    res.setdefault("created", iso())
+    lst.append(res)
+    m["resources"] = lst
+    save_manifest(d, m)
+    return d
+
+
+def cmd_res(args):
+    sub = args[0] if args else "ls"
+    rest = args[1:]
+    if sub == "add":
+        agent, sid = parse_session(opt(rest, "--session"))
+        kind, rid = opt(rest, "--kind"), opt(rest, "--id")
+        if not kind or not rid:
+            raise SystemExit("usage: svalka.py res add --session A/ID --kind K --id ID [--name N] "
+                             "[--lifetime tmp|work|keep] [--note TEXT] [--cleanup CMD]")
+        lifetime = opt(rest, "--lifetime", "work")
+        if lifetime not in RES_LIFETIMES:
+            raise SystemExit("--lifetime must be tmp, work or keep")
+        res = {"kind": kind, "id": rid, "lifetime": lifetime}
+        for k in ("name", "note", "cleanup"):
+            if opt(rest, "--" + k):
+                res[k] = opt(rest, "--" + k)
+        d = record_resource(agent, sid, res)
+        print(f"recorded {kind} {rid} in {os.path.join(d, 'manifest.json')}")
+        return 0
+    if sub == "name":
+        agent, sid = parse_session(opt(rest, "--session"))
+        print(res_name(agent, sid, opt(rest, "--purpose", "res")))
+        return 0
+    if sub == "rm":
+        agent, sid = parse_session(opt(rest, "--session"))
+        rid = opt(rest, "--id")
+        d, m = session_manifest(agent, sid, create=False)
+        for r in (m or {}).get("resources") or []:
+            if r.get("id") == rid and not r.get("removed"):
+                a = ADAPTERS.get(r.get("kind"))
+                if a and a.available():
+                    st = a.status(r)
+                    if st == "alive" and not a.delete(r):
+                        raise SystemExit(f"could not delete {r['kind']} {rid}")
+                    if st == "mismatch":
+                        raise SystemExit(f"{r['kind']} {rid} no longer carries the Svalka mark; not touching it")
+                r["removed"] = iso()
+                save_manifest(d, m)
+                print(f"removed {r.get('kind')} {rid}")
+                return 0
+        raise SystemExit(f"no live resource {rid} in that session")
+    # ls
+    show_all = "--all" in rest
+    cache = {}
+    for d, m in manifests():
+        for r in m.get("resources") or []:
+            if r.get("removed") and not show_all:
+                continue
+            a = ADAPTERS.get(r.get("kind"))
+            if r.get("removed"):
+                st = "removed"
+            elif a and a.available():
+                if a.kind not in cache:
+                    cache[a.kind] = a.snapshot()
+                st = a.status(r, cache[a.kind])
+            else:
+                st = "manual"
+            dead = " [session cleaned]" if m.get("state") == "dead" else ""
+            print(f"{r.get('kind'):10} {st:14} {r.get('lifetime', '?'):5} {r.get('name') or r.get('id')}"
+                  f"  ({m.get('agent')}/{str(m.get('session_id'))[:8]}{dead})"
+                  + (f"\n    {r['note']}" if r.get("note") else "")
+                  + (f"\n    cleanup: {r['cleanup']}" if r.get("cleanup") and st not in ("removed", "gone") else ""))
+    return 0
+
+
+def cmd_sim(args):
+    """svalka.py sim create --session A/ID --type "iPhone 17" [--runtime ID] [--purpose P] [--lifetime L]"""
+    if not args or args[0] != "create":
+        print(cmd_sim.__doc__)
+        return 2
+    rest = args[1:]
+    a = ADAPTERS["simctl"]
+    if not a.available():
+        raise SystemExit("simctl is only available on macOS with Xcode")
+    agent, sid = parse_session(opt(rest, "--session"))
+    devtype = opt(rest, "--type")
+    if not devtype:
+        raise SystemExit("--type is required, e.g. \"iPhone 17\" (xcrun simctl list devicetypes)")
+    purpose = opt(rest, "--purpose", devtype)
+    lifetime = opt(rest, "--lifetime", "work")
+    name = res_name(agent, sid, purpose)
+    udid = a.create(name, devtype, opt(rest, "--runtime"))
+    if not udid:
+        raise SystemExit("xcrun simctl create failed")
+    record_resource(agent, sid, {"kind": "simctl", "id": udid, "name": name, "lifetime": lifetime,
+                                 "note": opt(rest, "--note", f"{devtype} simulator")})
+    print(udid)
+    return 0
+
+
+def gc_resources(states, idle_rel, plan, apply, notes):
+    """Resources of dead / idle sessions, and marked resources nobody recorded."""
+    rel_of = {}
+    caches = {}
+    for d, m in manifests():
+        rel = os.path.relpath(d, root_dir())
+        rel_of[(m.get("agent"), str(m.get("session_id") or "")[:8].lower())] = (rel, d, m)
+        idle = time.time() - last_active_ts(m, d)
+        changed = False
+        for r in m.get("resources") or []:
+            if r.get("removed") or r.get("lifetime") == "keep":
+                continue
+            lt = r.get("lifetime", "work")
+            why = None
+            if rel in states:
+                why = states[rel][1]
+            elif rel in idle_rel:
+                why = f"idle over {WORK_DAYS} days"
+            elif lt == "tmp" and idle > TMP_MAX_AGE:
+                why = "tmp resource, idle over a day"
+            if not why:
+                continue
+            a = ADAPTERS.get(r.get("kind"))
+            label = f"{r.get('kind')}:{r.get('name') or r.get('id')}"
+            if not (a and a.available()):
+                if not r.get("flagged"):              # report a manual resource once
+                    plan.append(("manual", label, why + (f"; cleanup: {r['cleanup']}" if r.get("cleanup") else "")))
+                    if apply:
+                        r["flagged"] = iso()
+                        changed = True
+                continue
+            if a.kind not in caches:
+                caches[a.kind] = a.snapshot()
+            st = a.status(r, caches[a.kind])
+            if st == "gone":
+                r["removed"] = iso()
+                changed = True
+            elif st == "mismatch":
+                plan.append(("keep", label, "no longer carries the Svalka mark"))
+            elif st == "alive":
+                plan.append(("remove", label, why))
+                if apply and a.delete(r):
+                    r["removed"] = iso()
+                    changed = True
+        if changed and apply:
+            try:
+                save_manifest(d, m)
+            except OSError:
+                pass
+    # Marked but unrecorded (an agent died before writing the manifest).
+    for kind, a in ADAPTERS.items():
+        if not a.available():
+            continue
+        if kind not in caches:
+            caches[kind] = a.snapshot()
+        recorded = {r.get("id") for _, m in manifests() for r in m.get("resources") or []}
+        for r in a.marked(caches[kind]):
+            if r["id"] in recorded:
+                continue
+            agent, sid8 = parse_res_name(r["name"])
+            owner = rel_of.get((agent, (sid8 or "").lower()))
+            label = f"{kind}:{r['name']}"
+            if owner and owner[0] in states:
+                plan.append(("remove", label, "unrecorded, its session is dead"))
+                if apply:
+                    a.delete(r)
+            else:
+                notes.append(f"unrecorded {label}: " + ("session alive, left alone" if owner else
+                                                        "no matching session; delete by hand if unneeded"))
 
 
 # ================================================================ install-hooks
@@ -1108,7 +1419,7 @@ def main(argv):
             sys.stdout.write("{}\n")          # some agents require JSON from Stop hooks
         return 0
     fn = {"ls": cmd_ls, "find": cmd_find, "du": cmd_du, "gc": cmd_gc, "doctor": cmd_doctor,
-          "install-hooks": cmd_install_hooks,
+          "install-hooks": cmd_install_hooks, "res": cmd_res, "sim": cmd_sim,
           "version": lambda a: print(version())}.get(cmd)
     if not fn:
         print(__doc__)

@@ -43,6 +43,11 @@ scratchpads and random folders.
 - **Works across disks and machines.** A 4 TB external drive for dumps, the internal one
   for what matters; every manifest records its `machine`. The agent decides where things
   go; the registry only says what a disk is *not* for.
+- **Not just files.** Simulators, emulators, containers, processes, branches, cloud
+  resources are marked (`svalka-<agent>-<sid>-…` or a `svalka.session` label) and recorded
+  in the manifest with a lifetime. iOS simulators are created and cleaned up exactly by
+  Svalka itself; other kinds are listed with their cleanup command.
+  [Adding a new kind](docs/RESOURCE-KINDS.md).
 - **Private.** Roots are `700`: dumps and logs often contain secrets.
 
 ## How it works
@@ -53,6 +58,7 @@ scratchpads and random folders.
 | **Rules block** (`skills/svalka/rules-snippet.md`) | A short summary inserted into each agent's global instructions (`CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`). Wrapped in `svalka:begin/end` markers, so an upgrade replaces it as a whole. |
 | **Hooks** (`svalka.py hook start / prompt / end`) | Session start: tells the agent its folder, the disks, earlier sessions in this project, the line to use for delegation; runs cleanup in the background. Prompt: picks up `svalka-parent:`. Turn end: keeps `manifest.json` current (activity, inventory, `keep/` files). |
 | **CLI** (`svalka.py ls / find / du / gc / doctor`) | Recent sessions, search by meaning, space by disk / agent / class, cleanup (dry run by default), installation check. |
+| **Resources** (`svalka.py res …`, `sim create`) | Artifacts that aren't files: marking rules for any platform, records in the manifest, exact cleanup for kinds with an adapter (iOS simulators today). |
 | **Skill** (`skills/svalka/SKILL.md`) | Lets agents load the rules on demand and install or upgrade Svalka themselves. |
 | **Disk registry** (`volumes.toml`) | Disk kind (`internal` is always there, `external` may disappear), UUID, `not_for`, optional `min_free_gb`. |
 
@@ -135,10 +141,12 @@ skills/svalka/             the skill (what `npx skills add` installs)
   bin/svalka.py            hooks + CLI
   rules-snippet.md         block for agents' global instructions
   volumes.example.toml     disk registry template
+docs/RESOURCE-KINDS.md     how to add a new kind of resource
 scripts/release.sh         cut a release
 ```
 
 ## Roadmap
 
-- Hooks for more agents (Gemini CLI, Qwen Code, Grok, …) where they can add context.
+- Adapters for more resource kinds: Android emulators, Docker, processes
+  (see [docs/RESOURCE-KINDS.md](docs/RESOURCE-KINDS.md)).
 - Syncing `keep/` between machines.

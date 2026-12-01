@@ -14,6 +14,23 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- **Resources outside the folders.** Simulators, emulators, containers, processes, branches,
+  cloud resources: marked (`svalka-<agent>-<sid8>-<purpose>` or `svalka.session` label) and
+  recorded in the manifest's new `resources` list with a lifetime (`tmp` / `work` /
+  `keep`). Platform-neutral marking rules in the skill README.
+- **iOS simulators, managed exactly:** `svalka.py sim create` names, records and returns the
+  UDID; `gc` deletes them with their session or lifetime after re-checking the mark;
+  renamed ones are never touched; marked-but-unrecorded ones go only if their session is
+  dead; `du` counts their size.
+- `svalka.py res ls | add | name | rm`. Kinds without an adapter are reported once by `gc`
+  as "manual" with their cleanup command and flagged by `doctor`.
+- `docs/RESOURCE-KINDS.md`: rules for adding new kinds (reported vs managed, the five
+  conditions for automatic cleanup, adapter interface, test checklist).
+
+**Upgrade:** copy `skills/svalka/bin/svalka.py`, `README.md` and `VERSION` to the root;
+replace the rules block in every agent's global instructions with the new
+`rules-snippet.md`; run `svalka.py doctor`.
+
 ## [0.2.1] — 2026-12-02
 
 - Windows: `uuid` may be a bare GUID, `{GUID}` or the full `\\?\Volume{GUID}\` path.

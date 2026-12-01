@@ -14,6 +14,16 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- Windows: `uuid` may be a bare GUID, `{GUID}` or the full `\\?\Volume{GUID}\` path.
+- Windows: output never crashes on a legacy code page (UTF-8 for pipes, replacement
+  characters on consoles); `ls` / `find` with Cyrillic tasks over SSH work.
+- `install-hooks` touches an agent only when its config file exists or its CLI is on PATH,
+  not merely because its folder exists; hook events keep a stable order in diffs.
+- The root path is normalised (no mixed slashes on Windows).
+
+**Upgrade:** copy `skills/svalka/bin/svalka.py` to `<root>/bin/svalka.py` and `VERSION` to
+the root.
+
 ## [0.2.0] — 2026-12-02
 
 - **Skill.** The kit moved to `skills/svalka/` with a `SKILL.md`, so

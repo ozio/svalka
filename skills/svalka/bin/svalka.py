@@ -49,7 +49,7 @@ PARENT_RE = re.compile(r"(?im)^\s*svalka-parent:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.
 # ================================================================ basics
 
 def root_dir():
-    return os.path.expanduser(os.environ.get("AGENTS_ARTIFACTS") or "~/.agents-artifacts")
+    return os.path.normpath(os.path.expanduser(os.environ.get("AGENTS_ARTIFACTS") or "~/.agents-artifacts"))
 
 
 def now():
@@ -215,7 +215,9 @@ def mount_for_uuid(uuid):
         except Exception:
             return None
     if IS_WIN:
-        want, cur = uuid.strip("{}").lower(), None
+        # accept a bare GUID, {GUID} or the full \\?\Volume{GUID}\ path
+        g = re.search(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}", uuid)
+        want, cur = (g.group(0).lower() if g else uuid.strip("{}").lower()), None
         for line in run(["mountvol"])[1].splitlines():
             line = line.strip()
             m = re.match(r'\\\\\?\\Volume\{([0-9a-fA-F-]+)\}\\', line)
@@ -1014,7 +1016,7 @@ def hook_command(python, script, event, agent):
 def merged_hooks(config, agent, events, python, script, remove=False):
     cfg = json.loads(json.dumps(config))          # deep copy
     hooks = cfg.setdefault("hooks", {})
-    for host_event in set(hooks) | set(events):
+    for host_event in list(hooks) + [e for e in events if e not in hooks]:
         groups = hooks.get(host_event) or []
         # drop our old entries (any command that runs svalka.py)
         kept = []
@@ -1049,8 +1051,8 @@ def cmd_install_hooks(args):
         if only and agent not in only.split(","):
             continue
         p = os.path.expanduser(path)
-        if not os.path.isdir(os.path.dirname(p)):
-            continue                                  # agent not installed
+        if not (os.path.exists(p) or shutil.which(agent)):
+            continue                                  # agent not installed here
         try:
             before_text = read_text(p) if os.path.exists(p) else "{}"
             before = json.loads(before_text or "{}")
@@ -1084,6 +1086,15 @@ def cmd_install_hooks(args):
 # ================================================================ main
 
 def main(argv):
+    # Windows consoles and pipes often default to a legacy code page; never crash on output.
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            if stream.isatty():
+                stream.reconfigure(errors="replace")
+            else:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+        except Exception:
+            pass
     if not argv or argv[0] in ("-h", "--help", "help"):
         print(__doc__)
         return 0

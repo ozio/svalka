@@ -14,6 +14,14 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- `doctor` finds hooks whose command quotes the script path (Windows: `\"…svalka.py\"`).
+- `doctor` compares the rules block by MAJOR.MINOR only: patch releases don't change the
+  rules, so they no longer require refreshing every agent's instructions.
+- Volume roots from `volumes.toml` are normalised (no mixed slashes on Windows).
+
+**Upgrade:** copy `skills/svalka/bin/svalka.py` to `<root>/bin/svalka.py` and `VERSION` to
+the root.
+
 ## [0.3.0] — 2026-12-02
 
 - **Resources outside the folders.** Simulators, emulators, containers, processes, branches,

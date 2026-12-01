@@ -266,7 +266,7 @@ def other_mounts():
 
 def resolve_volume(v):
     """Current root path of a registered volume, or None if it isn't mounted."""
-    root = os.path.expanduser(v.get("root", ""))
+    root = os.path.normpath(os.path.expanduser(v["root"])) if v.get("root") else ""
     parent = os.path.dirname(root.rstrip("/\\")) or root
     # An external disk's mount folder can outlive the disk (stale /Volumes/X): require a real mount.
     if root and os.path.isdir(parent) and (v.get("kind") != "external" or os.path.ismount(parent)):
@@ -962,7 +962,7 @@ def cmd_doctor(args):
         m = re.search(r"<!-- svalka:begin v([0-9.]+)", text)
         if not m:
             say("WARN", f"{agent}: no svalka rules block in {path}")
-        elif m.group(1) != v:
+        elif m.group(1).split(".")[:2] != v.split(".")[:2]:   # patch releases don't touch the rules
             say("WARN", f"{agent}: rules block v{m.group(1)} in {path}, installed v{v}")
         else:
             say("ok", f"{agent}: rules block v{v}")
@@ -977,7 +977,7 @@ def cmd_doctor(args):
                 pass
         if not seen:
             continue
-        events = {e for e in ("start", "prompt", "end") if re.search(rf"svalka\.py[\"']?\s+hook {e}\b", text)}
+        events = {e for e in ("start", "prompt", "end") if re.search(rf"svalka\.py(?:\\?[\"'])?\s+hook {e}\b", text)}
         missing = {"start", "prompt", "end"} - events
         if not events:
             say("WARN", f"{agent}: no svalka hooks in {', '.join(seen)}")

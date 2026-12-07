@@ -1,4 +1,4 @@
-<!-- svalka:begin v0.4.0 — managed block, replace as a whole on upgrade -->
+<!-- svalka:begin v0.4.1 — managed block, replace as a whole on upgrade -->
 ## Svalka: where to put files you create
 
 All agents on this machine put the files they produce (reports, plans, dumps, downloads,

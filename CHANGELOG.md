@@ -16,6 +16,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.4.1] — 2026-12-08
+
 - No fallbacks to the pre-0.4 root: the script always uses `~/.svalka` (or `SVALKA_ROOT`),
   `AGENTS_ARTIFACTS` is no longer read, and `migrate-root` leaves no links at the old paths.
 

@@ -6,7 +6,7 @@ worktrees) goes to one place with a clear structure, instead of getting lost in 
 scratchpads and random folders.
 
 ```
-~/.agents-artifacts/
+~/.svalka/
 ├── README.md               the rules (agents read them)
 ├── VERSION
 ├── volumes.toml            disk registry
@@ -54,7 +54,7 @@ scratchpads and random folders.
 
 | Part | What it does |
 |---|---|
-| **Rules** (`skills/svalka/README.md` → `~/.agents-artifacts/README.md`) | The full convention: scopes, lifetime classes, manifest, delegation, cleanup, disks, permissions, platform notes. |
+| **Rules** (`skills/svalka/README.md` → `~/.svalka/README.md`) | The full convention: scopes, lifetime classes, manifest, delegation, cleanup, disks, permissions, platform notes. |
 | **Rules block** (`skills/svalka/rules-snippet.md`) | A short summary inserted into each agent's global instructions (`CLAUDE.md`, `AGENTS.md`, `QWEN.md`, `GEMINI.md`). Wrapped in `svalka:begin/end` markers, so an upgrade replaces it as a whole. |
 | **Hooks** (`svalka.py hook start / prompt / end`) | Session start: tells the agent its folder, the disks, earlier sessions in this project, the line to use for delegation; runs cleanup in the background. Prompt: picks up `svalka-parent:`. Turn end: keeps `manifest.json` current (activity, inventory, `keep/` files). |
 | **CLI** (`svalka.py ls / find / du / gc / doctor`) | Recent sessions, search by meaning, space by disk / agent / class, cleanup (dry run by default), installation check. |
@@ -67,14 +67,14 @@ One Python script, 3.8+, stdlib only, for macOS, Linux and Windows.
 What the hook adds to the agent's context:
 
 ```
-Svalka v0.2.0, rules: ~/.agents-artifacts/README.md
-- this session: claude/3f9c…, folder ~/.agents-artifacts/claude/sessions/2026-12-02_3f9c… (not created yet, create on first write)
+Svalka v0.2.0, rules: ~/.svalka/README.md
+- this session: claude/3f9c…, folder ~/.svalka/claude/sessions/2026-12-02_3f9c… (not created yet, create on first write)
 - when delegating to another agent, add the line `svalka-parent: claude/3f9c…` to its task
 - disks:
-  - internal (internal): ~/.agents-artifacts, 138G free
-  - archive (external): /Volumes/Archive/.agents-artifacts, 1975G free
+  - internal (internal): ~/.svalka, 138G free
+  - archive (external): /Volumes/Archive/.svalka, 1975G free
 - earlier sessions in this project (~/Projects/foo), newest first; read their manifest.json / keep/ when relevant:
-  - codex 2026-12-01 "Migrate auth to JWT: plan" → ~/.agents-artifacts/codex/sessions/2026-12-01_01a2… (keep/plan.md)
+  - codex 2026-12-01 "Migrate auth to JWT: plan" → ~/.svalka/codex/sessions/2026-12-01_01a2… (keep/plan.md)
 ```
 
 ## Install
@@ -90,7 +90,7 @@ shows the full diff, and changes nothing until you say "ok". It backs up every c
 touches and tests the hooks. In Codex, approve the new hooks once with `/hooks`.
 
 **Upgrading:** `npx skills update`, then "upgrade Svalka". The agent compares
-`~/.agents-artifacts/VERSION` with the skill's, follows the "Upgrade" notes in
+`~/.svalka/VERSION` with the skill's, follows the "Upgrade" notes in
 [`CHANGELOG.md`](CHANGELOG.md) for the versions in between, and leaves the disk registry and
 session data alone.
 
@@ -104,7 +104,7 @@ forbidden characters on Windows, Time Machine on macOS. All of it is in the
 ## Adding a disk
 
 Tell an agent "add disk X to Svalka", or follow "Adding a disk" in
-[`skills/svalka/README.md`](skills/svalka/README.md#adding-a-disk): create `.agents-artifacts` on the disk,
+[`skills/svalka/README.md`](skills/svalka/README.md#adding-a-disk): create `.svalka` on the disk,
 record its UUID and `not_for` in `volumes.toml`, allow agents to write there.
 
 ## Versioning
@@ -136,7 +136,7 @@ CHANGELOG.md               history and upgrade notes
 skills/svalka/             the skill (what `npx skills add` installs)
   SKILL.md                 entry point for agents
   INSTALL.md               install / upgrade procedure
-  README.md                the rules (installed as ~/.agents-artifacts/README.md)
+  README.md                the rules (installed as ~/.svalka/README.md)
   VERSION                  current version
   bin/svalka.py            hooks + CLI
   rules-snippet.md         block for agents' global instructions

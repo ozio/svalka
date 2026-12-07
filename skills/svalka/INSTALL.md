@@ -13,7 +13,8 @@ https://raw.githubusercontent.com/ozio/svalka/main/CHANGELOG.md when upgrading.
 
 ## 1. Pick the mode
 
-Does `~/.agents-artifacts/VERSION` exist?
+Does `~/.svalka/VERSION` exist? (Before 1.0.0 the root was `~/.agents-artifacts`: if only
+that one exists, it is an upgrade.)
 
 - **No: install**, steps 2–6.
 - **Older than this folder's `VERSION`: upgrade.** Read the `CHANGELOG.md` sections newer
@@ -24,7 +25,7 @@ Does `~/.agents-artifacts/VERSION` exist?
 
 ## 2. Root
 
-`~/.agents-artifacts` (on Windows `%USERPROFILE%\.agents-artifacts`) with `shared/` and
+`~/.svalka` (on Windows `%USERPROFILE%\.svalka`) with `shared/` and
 `bin/`, private to the user (README → "Permissions"; on macOS/Linux `chmod 700`). Copy
 `README.md` and `VERSION` there.
 
@@ -33,7 +34,7 @@ Does `~/.agents-artifacts/VERSION` exist?
 `volumes.toml` from `volumes.example.toml`. The system disk is `internal`. Show the user
 the other disks as a list (name, path, size, free space, filesystem, internal or external)
 and ask which to add; follow README → "Adding a disk" for each. For each disk we record
-what it is *not* for. Never touch the user's files outside `.agents-artifacts`.
+what it is *not* for. Never touch the user's files outside `.svalka`.
 
 ## 4. Script
 
@@ -41,7 +42,7 @@ Copy `bin/svalka.py` to `<root>/bin/svalka.py`. Find Python 3.8+ and use its abs
 path everywhere below (README → "Platforms"). No Python: tell the user, offer to install
 it, and skip the hooks for now; the rules in the agents' instructions still work.
 
-Test against a temporary root before touching any config (set `AGENTS_ARTIFACTS=<tmp>` and
+Test against a temporary root before touching any config (set `SVALKA_ROOT=<tmp>` and
 copy a `volumes.toml` whose internal `root` is that temporary folder):
 
 - `hook start <agent>` with `{"session_id":"t1","cwd":"<some dir>"}` prints one JSON with

@@ -22,7 +22,7 @@ Paste everything below the line into Claude Code (or another agent) on the targe
 Install or upgrade Svalka on this computer: a convention shared by all AI agents about where
 to put the files they create. Repository: https://github.com/ozio/svalka.
 
-Clone it into `~/.agents-artifacts/shared/cache/svalka` (or `git pull` there if it exists)
+Clone it into `~/.svalka/shared/cache/svalka` (or `git pull` there if it exists)
 and check out the latest `v*` tag. If the repository is unreachable, tell me and stop.
 Then read `skills/svalka/INSTALL.md` in full and follow it, using `skills/svalka/` as the
 kit folder and the clone's `CHANGELOG.md` for upgrade notes.

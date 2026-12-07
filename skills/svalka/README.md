@@ -1,19 +1,19 @@
 # Svalka — one place for everything agents produce
 
-Installed version: `~/.agents-artifacts/VERSION`. Changes between versions: `CHANGELOG.md`
+Installed version: `~/.svalka/VERSION`. Changes between versions: `CHANGELOG.md`
 in the Svalka repository.
 
 Svalka is the shared convention for where AI agents (Claude, Codex, Grok, Qwen, Gemini, …)
 put the files they create, and where to look for them later. Every agent on this machine
 follows it, so nothing gets lost in random temp folders.
 
-Main root: `~/.agents-artifacts` (also `$AGENTS_ARTIFACTS` when set). It lives on the
+Main root: `~/.svalka` (also `$SVALKA_ROOT` when set). It lives on the
 internal disk and is always available. Only its owner can read it (mode `700`, see
 "Permissions").
 
 ## Layout
 
-The same layout is used on every disk that has a `.agents-artifacts/` folder:
+The same layout is used on every disk that has a `.svalka/` folder:
 
 ```
 <root>/
@@ -213,11 +213,12 @@ svalka.py du                                             space by disk / agent /
 svalka.py gc [--apply]                                   cleanup, dry run by default
 svalka.py doctor                                         check the installation
 svalka.py install-hooks [--apply] [--remove]             add Svalka hooks to installed agents
+svalka.py migrate-root [--apply]                         move pre-1.0 roots (.agents-artifacts)
 svalka.py res ls [--all] | add | name | rm               resources outside the folders
 svalka.py sim create --session A/ID --type "iPhone 17"   marked, recorded iOS simulator
 ```
 
-Run them as `<python> ~/.agents-artifacts/bin/svalka.py …`.
+Run them as `<python> ~/.svalka/bin/svalka.py …`.
 
 ## Disks
 
@@ -237,16 +238,16 @@ where; use your judgment from the disk's kind, free space and notes.
 
 ### Adding a disk
 
-1. Create the root on the disk: a `.agents-artifacts` folder at the top of the volume,
+1. Create the root on the disk: a `.svalka` folder at the top of the volume,
    private to the user (see "Permissions").
 2. Get the volume's id (see "Platforms": UUID on macOS/Linux, volume GUID on Windows)
    and its filesystem.
-3. Add an entry to `~/.agents-artifacts/volumes.toml`:
+3. Add an entry to `~/.svalka/volumes.toml`:
    ```toml
    [[volume]]
    id = "archive"                       # short, unique, used in manifests
    uuid = "…"                           # from step 2
-   root = "/Volumes/<Name>/.agents-artifacts"   # Windows: 'D:\.agents-artifacts' (single quotes!)
+   root = "/Volumes/<Name>/.svalka"   # Windows: 'D:\.svalka' (single quotes!)
    kind = "external"                    # "internal" = always mounted, "external" = may disappear
    not_for = ["anything a running session depends on"]
    min_free_gb = "100"                  # optional: trim cache/ below this
@@ -270,7 +271,7 @@ owner.
 - Windows: the main root is inside the user profile, which is private already. A root on
   another drive inherits that drive's permissions (often readable by all users); make it
   private with
-  `icacls D:\.agents-artifacts /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" "SYSTEM:(OI)(CI)F"`.
+  `icacls D:\.svalka /inheritance:r /grant:r "%USERNAME%:(OI)(CI)F" "SYSTEM:(OI)(CI)F"`.
   Suggest this to the user; don't run it unasked.
 - exFAT / FAT32 have no permissions at all: don't put secrets on such disks.
 
@@ -281,7 +282,7 @@ README use `~` and `/`; on Windows `~` is `%USERPROFILE%`, and `/` works in most
 
 | | macOS | Linux | Windows |
 |---|---|---|---|
-| Main root | `~/.agents-artifacts` | `~/.agents-artifacts` | `%USERPROFILE%\.agents-artifacts` |
+| Main root | `~/.svalka` | `~/.svalka` | `%USERPROFILE%\.svalka` |
 | External disks appear at | `/Volumes/<Name>` | `/media/$USER/<Label>`, `/run/media/$USER/<Label>`, `/mnt/…` | a drive letter `D:\`, or a folder mount |
 | Volume id for `uuid` | `diskutil info /Volumes/<Name>` → "Volume UUID" | `findmnt -no UUID <mountpoint>` or `lsblk -f` | `mountvol` → the `\\?\Volume{GUID}\` above the drive, or `(Get-Volume -DriveLetter D).UniqueId`; store the GUID |
 | Free space | `df -h` | `df -h` | `Get-PSDrive -PSProvider FileSystem` |
@@ -293,7 +294,7 @@ start <agent>` (and `hook prompt`, `hook end`); `svalka.py install-hooks --pytho
 writes these for every installed agent. On Windows write the paths with forward
 slashes and in double quotes, which works whether the agent runs hooks through cmd,
 PowerShell or Git Bash:
-`"C:/Python312/python.exe" "C:/Users/me/.agents-artifacts/bin/svalka.py" hook start claude`.
+`"C:/Python312/python.exe" "C:/Users/me/.svalka/bin/svalka.py" hook start claude`.
 
 **Filesystems of external disks.**
 - exFAT / FAT32 (common on drives shared with Windows): no symlinks, no permissions or exec
@@ -326,7 +327,7 @@ PowerShell or Git Bash:
   disk listed there with `nofail` can still be absent.
 
 **macOS specifics.**
-- Time Machine backs up `~/.agents-artifacts` including `tmp/` and `cache/`. Excluding them
+- Time Machine backs up `~/.svalka` including `tmp/` and `cache/`. Excluding them
   (`tmutil addexclusion`) is the user's call: suggest it, don't do it.
 - A `/Volumes/<Name>` folder can exist while the disk is unplugged (a stale leftover);
   trust `uuid`, not the folder.
@@ -345,5 +346,5 @@ PowerShell or Git Bash:
 - `svalka.py ls`, `svalka.py find TEXT`: sessions by recency or by meaning.
 - Files on other disks: the manifest's `volume` + `volumes.toml` give the path; if that
   disk isn't mounted, say so instead of "not found".
-- Without Python: `grep -l 'foo' ~/.agents-artifacts/*/sessions/*/manifest.json`;
-  PowerShell: `Get-ChildItem ~\.agents-artifacts\*\sessions\*\manifest.json | Select-String 'foo'`.
+- Without Python: `grep -l 'foo' ~/.svalka/*/sessions/*/manifest.json`;
+  PowerShell: `Get-ChildItem ~\.svalka\*\sessions\*\manifest.json | Select-String 'foo'`.

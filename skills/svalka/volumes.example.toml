@@ -3,18 +3,18 @@
 
 [[volume]]
 id = "internal"
-root = "~/.agents-artifacts"
+root = "~/.svalka"
 kind = "internal"          # always available
 not_for = ["large reproducible data when free space is low"]
 note = "Main root: manifests always live here."
 
-# Example external disk (replace uuid/root; on Windows root is like "D:/.agents-artifacts"):
+# Example external disk (replace uuid/root; on Windows root is like "D:/.svalka"):
 # [[volume]]
 # id = "archive"
 # uuid = "…"
-# root = "/mnt/archive/.agents-artifacts"
+# root = "/mnt/archive/.svalka"
 # kind = "external"
 # not_for = ["anything a running session cannot continue without",
 #            "manifests (they always live on the internal disk)",
-#            "the user's own folders on this disk outside .agents-artifacts"]
+#            "the user's own folders on this disk outside .svalka"]
 # note = "…"

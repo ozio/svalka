@@ -2,8 +2,8 @@
 ## Svalka: where to put files you create
 
 All agents on this machine put the files they produce (reports, plans, dumps, downloads,
-scratch files, git worktrees) under `~/.agents-artifacts` ("Svalka"), not in random temp
-folders. Full rules: `~/.agents-artifacts/README.md`; read it before your first write there.
+scratch files, git worktrees) under `~/.svalka` ("Svalka"), not in random temp folders.
+Full rules: `~/.svalka/README.md`; read it before your first write there.
 
 - Scopes: `shared/` (all agents), `<agent>/shared/` (this agent, all sessions),
   `<agent>/sessions/<YYYY-MM-DD>_<session id>/` (this session). Use the session folder the
@@ -23,8 +23,8 @@ folders. Full rules: `~/.agents-artifacts/README.md`; read it before your first 
 - Delegating to another agent: put the line `svalka-parent: <agent>/<session id>` (the
   hook shows it) in its task.
 - The hook lists earlier sessions in this project; read their `keep/` before redoing work.
-- Disks: `~/.agents-artifacts/volumes.toml` says which disks are internal or external and
-  what each is not for; decide the rest yourself. Unlisted disks are allowed, then register
+- Disks: `~/.svalka/volumes.toml` says which disks are internal or external and what
+  each is not for; decide the rest yourself. Unlisted disks are allowed, then register
   them (README → "Adding a disk"). Never keep anything a running session depends on on an
   external disk.
 - Remove git worktrees only with `git worktree remove`, never `rm -rf`, and only when

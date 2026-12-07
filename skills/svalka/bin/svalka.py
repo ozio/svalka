@@ -24,6 +24,8 @@ Commands:
                                                            marked, recorded iOS simulator
   svalka.py install-hooks [--apply] [--remove] [--python P] [--agents a,b]
                                                            add Svalka hooks to installed agents
+  svalka.py migrate-root [--apply]                         move roots named .agents-artifacts
+                                                           (before 1.0.0) to .svalka
   svalka.py version
 """
 import datetime
@@ -55,8 +57,19 @@ PARENT_RE = re.compile(r"(?im)^\s*svalka-parent:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.
 
 # ================================================================ basics
 
+ROOT_NAME = ".svalka"                   # the root folder, in the home folder and on each disk
+LEGACY_ROOT_NAME = ".agents-artifacts"  # before 1.0.0; `svalka.py migrate-root` moves it
+
+
 def root_dir():
-    return os.path.normpath(os.path.expanduser(os.environ.get("AGENTS_ARTIFACTS") or "~/.agents-artifacts"))
+    env = os.environ.get("SVALKA_ROOT") or os.environ.get("AGENTS_ARTIFACTS")
+    if env:
+        return os.path.normpath(os.path.expanduser(env))
+    new, old = (os.path.normpath(os.path.expanduser("~/" + n)) for n in (ROOT_NAME, LEGACY_ROOT_NAME))
+    # An installation not yet migrated keeps working where it is until `migrate-root`.
+    if not os.path.exists(new) and os.path.isdir(old) and not os.path.islink(old):
+        return old
+    return new
 
 
 def now():
@@ -272,7 +285,7 @@ def resolve_volume(v):
     if root and os.path.isdir(parent) and (v.get("kind") != "external" or os.path.ismount(parent)):
         return root
     mp = mount_for_uuid(v.get("uuid"))
-    return os.path.join(mp, ".agents-artifacts") if mp else None
+    return os.path.join(mp, os.path.basename(root.rstrip("/\\")) or ROOT_NAME) if mp else None
 
 
 def mounted_roots():
@@ -923,6 +936,11 @@ def cmd_doctor(args):
     r, v = root_dir(), version()
     print(f"Svalka {v} at {r} (python {platform.python_version()}, {platform.system()})")
     say("ok" if os.path.isdir(r) else "WARN", "root exists" if os.path.isdir(r) else "root is missing")
+    legacy = os.path.normpath(os.path.expanduser("~/" + LEGACY_ROOT_NAME))
+    if os.path.islink(legacy):
+        say("--", f"{legacy} is a link to the new root (remove it once no session from before the move runs)")
+    elif os.path.isdir(legacy):
+        say("WARN", f"{legacy} is the pre-1.0 root; move it: svalka.py migrate-root --apply")
     has_readme = os.path.isfile(os.path.join(r, "README.md"))
     say("ok" if has_readme else "WARN", "README.md present" if has_readme else "README.md missing")
     if not IS_WIN:
@@ -960,6 +978,8 @@ def cmd_doctor(args):
             say("WARN", f"{agent}: {path} missing, no Svalka rules")
             continue
         m = re.search(r"<!-- svalka:begin v([0-9.]+)", text)
+        if LEGACY_ROOT_NAME in text:
+            say("WARN", f"{agent}: {path} still mentions {LEGACY_ROOT_NAME}")
         if not m:
             say("WARN", f"{agent}: no svalka rules block in {path}")
         elif m.group(1).split(".")[:2] != v.split(".")[:2]:   # patch releases don't touch the rules
@@ -977,6 +997,8 @@ def cmd_doctor(args):
                 pass
         if not seen:
             continue
+        if LEGACY_ROOT_NAME in text:
+            say("WARN", f"{agent}: {', '.join(seen)} still point at {LEGACY_ROOT_NAME}; rerun install-hooks --apply")
         events = {e for e in ("start", "prompt", "end") if re.search(rf"svalka\.py(?:\\?[\"'])?\s+hook {e}\b", text)}
         missing = {"start", "prompt", "end"} - events
         if not events:
@@ -1394,6 +1416,144 @@ def cmd_install_hooks(args):
     return 0
 
 
+# ================================================================ migrate-root
+
+def make_link(link, target):
+    """A link at the old root's path, so sessions started before the move keep working."""
+    try:
+        os.symlink(target, link, target_is_directory=True)
+        return True
+    except OSError:
+        pass
+    if IS_WIN:                                    # symlinks need a privilege; junctions don't
+        return run(["cmd", "/c", "mklink", "/J", link, target], timeout=10)[0] == 0 and os.path.exists(link)
+    return False
+
+
+def rewrite_strings(x, pairs):
+    if isinstance(x, str):
+        for old, new in pairs:
+            if x == old or x.startswith(old + os.sep) or x.startswith(old + "/"):
+                x = new + x[len(old):]
+            else:
+                x = x.replace(old + os.sep, new + os.sep)
+        return x
+    if isinstance(x, list):
+        return [rewrite_strings(i, pairs) for i in x]
+    if isinstance(x, dict):
+        return {k: rewrite_strings(v, pairs) for k, v in x.items()}
+    return x
+
+
+def cmd_migrate_root(args):
+    """Move roots named .agents-artifacts (before 1.0.0) to .svalka: the main root and the
+    root on every registered disk that is mounted; rewrite volumes.toml and the paths in
+    manifests; repair git worktrees; leave a link at each old path for sessions still
+    running. Dry run unless --apply."""
+    apply = "--apply" in args
+    home_old = os.path.normpath(os.path.expanduser("~/" + LEGACY_ROOT_NAME))
+    home_new = os.path.normpath(os.path.expanduser("~/" + ROOT_NAME))
+    custom = os.environ.get("SVALKA_ROOT") or os.environ.get("AGENTS_ARTIFACTS")
+    moves, problems = [], []
+
+    def is_real_dir(p):
+        return os.path.isdir(p) and not os.path.islink(p)
+
+    if custom:
+        print(f"main root is set by the environment ({custom}): not moved")
+    elif is_real_dir(home_old):
+        if os.path.exists(home_new):
+            problems.append(f"both {home_old} and {home_new} exist: merge them by hand first")
+        else:
+            moves.append((home_old, home_new))
+    main_now = root_dir()
+    vt = os.path.join(main_now, "volumes.toml")
+    vols = []
+    try:
+        vols = load_toml(vt).get("volume", []) if os.path.isfile(vt) else []
+    except Exception as e:
+        problems.append(f"volumes.toml: {e}")
+    for v in vols:
+        r = resolve_volume(v)
+        if not r:
+            print(f"disk {v.get('id')} is not mounted: run migrate-root again when it is")
+            continue
+        parent = os.path.dirname(r.rstrip("/\\"))
+        old, new = os.path.join(parent, LEGACY_ROOT_NAME), os.path.join(parent, ROOT_NAME)
+        if not is_real_dir(old) or os.path.normcase(os.path.realpath(old)) == os.path.normcase(os.path.realpath(home_old)):
+            continue
+        if os.path.exists(new):
+            problems.append(f"both {old} and {new} exist: merge them by hand first")
+        else:
+            moves.append((old, new))
+    for p in problems:
+        print("STOP  " + p)
+    if problems:
+        return 1
+
+    vt_text = read_text(vt) if os.path.isfile(vt) else ""
+    vt_new = vt_text.replace(LEGACY_ROOT_NAME, ROOT_NAME)
+    changed_m = [d for d, m in manifests() if rewrite_strings(m, moves) != m]
+    worktrees = []
+    for old, _ in moves:
+        for pat in (("*", "sessions", "*", "worktrees", "*", ".git"), ("*", "shared", "worktrees", "*", ".git"),
+                    ("shared", "worktrees", "*", ".git")):
+            worktrees += [os.path.dirname(g) for g in glob.glob(os.path.join(old, *pat)) if os.path.isfile(g)]
+
+    if not moves and vt_new == vt_text:
+        print("nothing to migrate")
+        return 0
+    for old, new in moves:
+        print(f"move  {old} -> {new}  (and leave a link at the old path)")
+    if vt_new != vt_text:
+        print(f"edit  volumes.toml: {LEGACY_ROOT_NAME} -> {ROOT_NAME}")
+    if changed_m:
+        print(f"edit  paths in {len(changed_m)} manifests")
+    if worktrees:
+        print(f"git   worktree repair in {len(worktrees)} worktrees")
+    if not apply:
+        print("\nrun with --apply to do it")
+        return 0
+
+    done = []
+    for old, new in moves:
+        try:
+            os.rename(old, new)
+        except OSError as e:
+            print(f"FAIL  {old} -> {new}: {e}")
+            continue
+        done.append((old, new))
+        if not make_link(old, new):
+            print(f"note  no link left at {old}: sessions started before the move write to a new folder there")
+    if vt_new != vt_text:
+        vt_now = os.path.join(root_dir(), "volumes.toml")
+        shutil.copy2(vt_now, f"{vt_now}.bak.svalka-{now():%Y%m%dT%H%M%S}")
+        with open(vt_now, "w", encoding="utf-8") as f:
+            f.write(vt_new)
+    n = 0
+    for d, m in manifests():
+        m2 = rewrite_strings(m, done)
+        if m2 != m:
+            write_json(os.path.join(d, "manifest.json"), m2)
+            n += 1
+    fixed = 0
+    for wt in worktrees:
+        for old, new in done:
+            if wt.startswith(old + os.sep):
+                wt = new + wt[len(old):]
+        if run(["git", "-C", wt, "worktree", "repair"], timeout=30)[0] == 0:
+            fixed += 1
+        else:
+            print(f"FAIL  git worktree repair in {wt}")
+    print(f"\nmoved {len(done)} roots, rewrote {n} manifests, repaired {fixed} of {len(worktrees)} worktrees")
+    py = sys.executable if " " not in sys.executable else f'"{sys.executable}"'
+    print("Then: copy the skill's README.md, VERSION and bin/svalka.py into the new root; "
+          f"`{py} {os.path.join(root_dir(), 'bin', 'svalka.py')} install-hooks --python <python> --apply`; "
+          "replace the rules block in every agent's instructions; in ~/.claude/settings.json "
+          f"change {LEGACY_ROOT_NAME} to {ROOT_NAME} in permissions.additionalDirectories; run doctor.")
+    return 0
+
+
 # ================================================================ main
 
 def main(argv):
@@ -1419,7 +1579,7 @@ def main(argv):
             sys.stdout.write("{}\n")          # some agents require JSON from Stop hooks
         return 0
     fn = {"ls": cmd_ls, "find": cmd_find, "du": cmd_du, "gc": cmd_gc, "doctor": cmd_doctor,
-          "install-hooks": cmd_install_hooks, "res": cmd_res, "sim": cmd_sim,
+          "install-hooks": cmd_install_hooks, "migrate-root": cmd_migrate_root, "res": cmd_res, "sim": cmd_sim,
           "version": lambda a: print(version())}.get(cmd)
     if not fn:
         print(__doc__)

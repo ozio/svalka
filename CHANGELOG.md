@@ -14,6 +14,27 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- **The root is now `~/.svalka`** (and `.svalka` at the top of every registered disk), not
+  `.agents-artifacts`. The environment variable is `SVALKA_ROOT`; `AGENTS_ARTIFACTS` still
+  works.
+- `svalka.py migrate-root [--apply]` moves an existing installation: the main root and the
+  root on every mounted registered disk, `.agents-artifacts` → `.svalka`; rewrites
+  `volumes.toml` and the paths in manifests; runs `git worktree repair` in the worktrees
+  inside; leaves a link at each old path so sessions started before the move keep working.
+  Dry run by default. Run it again for a disk that was unplugged.
+- Until it is migrated, an old installation keeps working where it is: with no `~/.svalka`,
+  the script uses `~/.agents-artifacts`.
+- `doctor` warns about an unmigrated root and about rules blocks or hook configs that still
+  mention `.agents-artifacts`.
+
+**Upgrade:** copy the skill's `bin/svalka.py` over `~/.agents-artifacts/bin/svalka.py` and run
+`<python> ~/.agents-artifacts/bin/svalka.py migrate-root` (show the user the plan), then with
+`--apply`. Then copy `README.md`, `VERSION` and `bin/svalka.py` into `~/.svalka`; run
+`svalka.py install-hooks --python <python> --apply` (Codex: approve with `/hooks`); replace the
+rules block in every agent's instructions; in `~/.claude/settings.json` change
+`.agents-artifacts` to `.svalka` in `permissions.additionalDirectories`; run `doctor`. Remove
+the links at the old paths once no session started before the move is running.
+
 ## [0.3.1] — 2026-12-02
 
 - `doctor` finds hooks whose command quotes the script path (Windows: `\"…svalka.py\"`).

@@ -85,7 +85,7 @@ Rules:
 - [ ] For managed: adapter written, registered in `ADAPTERS`, all five conditions above hold.
 - [ ] For managed: creation helper if marking by hand is error-prone; documented in the
       skill README and in `rules-snippet.md` if agents need it often.
-- [ ] Tested on a real instance in a temporary root (`AGENTS_ARTIFACTS=<tmp>`):
+- [ ] Tested on a real instance in a temporary root (`SVALKA_ROOT=<tmp>`):
       create → `res ls` alive → session dead → `gc` dry run → `gc --apply` deletes it;
       `keep` lifetime survives; a renamed/unmarked one is `mismatch` and survives;
       a marked-but-unrecorded one is removed only when its session is dead;

@@ -25,7 +25,7 @@ Commands:
   svalka.py install-hooks [--apply] [--remove] [--python P] [--agents a,b]
                                                            add Svalka hooks to installed agents
   svalka.py migrate-root [--apply]                         move roots named .agents-artifacts
-                                                           (before 1.0.0) to .svalka
+                                                           (before 0.4.0) to .svalka
   svalka.py version
 """
 import datetime
@@ -58,7 +58,7 @@ PARENT_RE = re.compile(r"(?im)^\s*svalka-parent:\s*([A-Za-z0-9_.-]+/[A-Za-z0-9_.
 # ================================================================ basics
 
 ROOT_NAME = ".svalka"                   # the root folder, in the home folder and on each disk
-LEGACY_ROOT_NAME = ".agents-artifacts"  # before 1.0.0; `svalka.py migrate-root` moves it
+LEGACY_ROOT_NAME = ".agents-artifacts"  # before 0.4.0; `svalka.py migrate-root` moves it
 
 
 def root_dir():
@@ -940,7 +940,7 @@ def cmd_doctor(args):
     if os.path.islink(legacy):
         say("--", f"{legacy} is a link to the new root (remove it once no session from before the move runs)")
     elif os.path.isdir(legacy):
-        say("WARN", f"{legacy} is the pre-1.0 root; move it: svalka.py migrate-root --apply")
+        say("WARN", f"{legacy} is the pre-0.4 root; move it: svalka.py migrate-root --apply")
     has_readme = os.path.isfile(os.path.join(r, "README.md"))
     say("ok" if has_readme else "WARN", "README.md present" if has_readme else "README.md missing")
     if not IS_WIN:
@@ -1446,7 +1446,7 @@ def rewrite_strings(x, pairs):
 
 
 def cmd_migrate_root(args):
-    """Move roots named .agents-artifacts (before 1.0.0) to .svalka: the main root and the
+    """Move roots named .agents-artifacts (before 0.4.0) to .svalka: the main root and the
     root on every registered disk that is mounted; rewrite volumes.toml and the paths in
     manifests; repair git worktrees; leave a link at each old path for sessions still
     running. Dry run unless --apply."""

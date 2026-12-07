@@ -117,6 +117,8 @@ a GitHub Release.
 - **MINOR**: new rules, folders, fields or hook output that old installs can pick up.
 - **PATCH**: wording, hook fixes, docs.
 
+While the version is 0.x, incompatible changes bump MINOR.
+
 One command cuts a release:
 
 ```bash

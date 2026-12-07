@@ -213,7 +213,7 @@ svalka.py du                                             space by disk / agent /
 svalka.py gc [--apply]                                   cleanup, dry run by default
 svalka.py doctor                                         check the installation
 svalka.py install-hooks [--apply] [--remove]             add Svalka hooks to installed agents
-svalka.py migrate-root [--apply]                         move pre-1.0 roots (.agents-artifacts)
+svalka.py migrate-root [--apply]                         move pre-0.4 roots (.agents-artifacts)
 svalka.py res ls [--all] | add | name | rm               resources outside the folders
 svalka.py sim create --session A/ID --type "iPhone 17"   marked, recorded iOS simulator
 ```

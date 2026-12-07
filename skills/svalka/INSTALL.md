@@ -13,7 +13,7 @@ https://raw.githubusercontent.com/ozio/svalka/main/CHANGELOG.md when upgrading.
 
 ## 1. Pick the mode
 
-Does `~/.svalka/VERSION` exist? (Before 1.0.0 the root was `~/.agents-artifacts`: if only
+Does `~/.svalka/VERSION` exist? (Before 0.4.0 the root was `~/.agents-artifacts`: if only
 that one exists, it is an upgrade.)
 
 - **No: install**, steps 2–6.

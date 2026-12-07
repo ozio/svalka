@@ -12,7 +12,7 @@ lifetime (`tmp`, `cache`, `work`, `worktrees`, `keep`), with a `manifest.json` p
 ## If Svalka is installed
 
 `~/.svalka/VERSION` exists. (`~/.agents-artifacts/VERSION` instead means a version older
-than 1.0.0: offer to upgrade, see below.) Then:
+than 0.4.0: offer to upgrade, see below.) Then:
 
 1. Read `~/.svalka/README.md` (the full rules) before your first write there.
 2. Use the session folder the Svalka hook gave you at session start. Without a hook:

@@ -8,13 +8,13 @@ Svalka uses [Semantic Versioning](https://semver.org/):
   simply pick up.
 - **PATCH** — wording, fixes in the hook, docs.
 
+While the version is 0.x, incompatible changes bump MINOR instead of MAJOR.
+
 Every entry says what an agent must do to upgrade an existing installation: end each
 release with an `**Upgrade:**` line (`scripts/release.sh` refuses to release without one).
 Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
-
-## [1.0.0] — 2026-12-08
 
 - **The root is now `~/.svalka`** (and `.svalka` at the top of every registered disk), not
   `.agents-artifacts`. The environment variable is `SVALKA_ROOT`; `AGENTS_ARTIFACTS` still

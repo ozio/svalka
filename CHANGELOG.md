@@ -16,6 +16,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.4.2] — 2026-12-08
+
 - `bin/svalka.py` is split up: it stays the entry point (hooks and every command run it as
   before), and its code is in `bin/svalkalib/`: `common`, `volumes`, `sessions` and a module
   per command (`hooks`, `gc`, `listing` for ls / find / du, `doctor`, `resources` for res /

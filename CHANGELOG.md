@@ -14,6 +14,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-12-08
+
 - **The root is now `~/.svalka`** (and `.svalka` at the top of every registered disk), not
   `.agents-artifacts`. The environment variable is `SVALKA_ROOT`; `AGENTS_ARTIFACTS` still
   works.

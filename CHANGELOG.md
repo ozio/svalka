@@ -16,6 +16,19 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- No fallbacks to the pre-0.4 root: the script always uses `~/.svalka` (or `SVALKA_ROOT`),
+  `AGENTS_ARTIFACTS` is no longer read, and `migrate-root` leaves no links at the old paths.
+
+**Upgrade:** from 0.4.0: copy `bin/svalka.py` to `~/.svalka/bin/svalka.py` and `VERSION` to
+`~/.svalka`; remove the links `~/.agents-artifacts` and `<disk>/.agents-artifacts` left by
+0.4.0. From 0.3.x (this replaces the 0.4.0 Upgrade line): run the skill's own
+`<python> <skill folder>/bin/svalka.py migrate-root`, show the user the plan, then run it with
+`--apply`. Right after that, copy `README.md`, `VERSION` and `bin/svalka.py` into `~/.svalka`
+and run `svalka.py install-hooks --python <python> --apply` (until then the old hooks fail).
+Codex: approve with `/hooks`. Replace the rules block in every agent's instructions; in
+`~/.claude/settings.json` change `.agents-artifacts` to `.svalka` in
+`permissions.additionalDirectories`; run `doctor`.
+
 ## [0.4.0] — 2026-12-08
 
 - **The root is now `~/.svalka`** (and `.svalka` at the top of every registered disk), not

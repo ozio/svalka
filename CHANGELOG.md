@@ -16,6 +16,15 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- `bin/svalka.py` is split up: it stays the entry point (hooks and every command run it as
+  before), and its code is in `bin/svalkalib/`: `common`, `volumes`, `sessions` and a module
+  per command (`hooks`, `gc`, `listing` for ls / find / du, `doctor`, `resources` for res /
+  sim, `install_hooks`, `migrate`). A command loads only its own modules. No change in
+  behaviour or output.
+
+**Upgrade:** replace `<root>/bin/` with the skill's `bin/` folder (`svalka.py` and
+`svalkalib/`) and copy `VERSION` to the root.
+
 ## [0.4.1] — 2026-12-08
 
 - No fallbacks to the pre-0.4 root: the script always uses `~/.svalka` (or `SVALKA_ROOT`),

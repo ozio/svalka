@@ -36,7 +36,8 @@ anything and applies it only after the user says ok.
 
 - [README.md](README.md): the rules, installed as `~/.svalka/README.md`.
 - [INSTALL.md](INSTALL.md): install / upgrade procedure.
-- [bin/svalka.py](bin/svalka.py): hooks and CLI, Python 3.8+, stdlib only.
+- [bin/svalka.py](bin/svalka.py): hooks and CLI, Python 3.8+, stdlib only; its code is in
+  [bin/svalkalib/](bin/svalkalib/), a module per command.
 - [rules-snippet.md](rules-snippet.md): block for agents' global instructions.
 - [volumes.example.toml](volumes.example.toml): disk registry template.
 - [VERSION](VERSION).

@@ -10,7 +10,7 @@ scratchpads and random folders.
 ├── README.md               the rules (agents read them)
 ├── VERSION
 ├── volumes.toml            disk registry
-├── bin/svalka.py          hooks + CLI (macOS, Linux, Windows)
+├── bin/                    hooks + CLI (macOS, Linux, Windows): svalka.py, svalkalib/
 ├── gc.log                  what cleanup removed
 ├── shared/                 shared by all agents
 ├── claude/
@@ -62,7 +62,8 @@ scratchpads and random folders.
 | **Skill** (`skills/svalka/SKILL.md`) | Lets agents load the rules on demand and install or upgrade Svalka themselves. |
 | **Disk registry** (`volumes.toml`) | Disk kind (`internal` is always there, `external` may disappear), UUID, `not_for`, optional `min_free_gb`. |
 
-One Python script, 3.8+, stdlib only, for macOS, Linux and Windows.
+One Python program (`bin/svalka.py` and a module per command in `bin/svalkalib/`), 3.8+,
+stdlib only, for macOS, Linux and Windows.
 
 What the hook adds to the agent's context:
 
@@ -140,7 +141,8 @@ skills/svalka/             the skill (what `npx skills add` installs)
   INSTALL.md               install / upgrade procedure
   README.md                the rules (installed as ~/.svalka/README.md)
   VERSION                  current version
-  bin/svalka.py            hooks + CLI
+  bin/svalka.py            hooks + CLI, entry point
+  bin/svalkalib/           its code: common, volumes, sessions, one module per command
   rules-snippet.md         block for agents' global instructions
   volumes.example.toml     disk registry template
 docs/RESOURCE-KINDS.md     how to add a new kind of resource

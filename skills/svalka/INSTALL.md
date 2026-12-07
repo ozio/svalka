@@ -7,7 +7,7 @@ https://github.com/ozio/svalka).
 ## 0. Read first
 
 Read in full: `VERSION`, `README.md` (especially "Platforms" for this OS),
-`rules-snippet.md`, `volumes.example.toml`, and skim `bin/svalka.py`. If a clone of the
+`rules-snippet.md`, `volumes.example.toml`, and skim `bin/svalka.py` and `bin/svalkalib/`. If a clone of the
 repository is at hand, read `CHANGELOG.md` too; otherwise fetch it from
 https://raw.githubusercontent.com/ozio/svalka/main/CHANGELOG.md when upgrading.
 
@@ -19,7 +19,7 @@ that one exists, it is an upgrade.)
 - **No: install**, steps 2–6.
 - **Older than this folder's `VERSION`: upgrade.** Read the `CHANGELOG.md` sections newer
   than the installed version and do what their "Upgrade" lines say. Then refresh
-  `README.md`, `bin/svalka.py`, the hooks and the rules blocks (steps 2, 4, 5), leaving
+  `README.md`, `bin/`, the hooks and the rules blocks (steps 2, 4, 5), leaving
   `volumes.toml` and session data alone. Write the new `VERSION` last.
 - **Same version:** run `svalka.py doctor` and fix what it reports.
 
@@ -38,7 +38,8 @@ what it is *not* for. Never touch the user's files outside `.svalka`.
 
 ## 4. Script
 
-Copy `bin/svalka.py` to `<root>/bin/svalka.py`. Find Python 3.8+ and use its absolute
+Copy the whole `bin/` folder (`svalka.py` and `svalkalib/`) to `<root>/bin/`, replacing
+what is there. Find Python 3.8+ and use its absolute
 path everywhere below (README → "Platforms"). No Python: tell the user, offer to install
 it, and skip the hooks for now; the rules in the agents' instructions still work.
 

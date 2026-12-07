@@ -24,7 +24,7 @@ Every kind works at one of two levels:
 | Level | What Svalka does | Needs |
 |---|---|---|
 | **Reported** (default for any `kind`) | `res ls` lists it; `gc` shows it once as "manual" with its `cleanup` command when its session is cleaned or idle; `doctor` warns while it's still recorded | nothing: agents follow the marking rules and `res add` |
-| **Managed** | `gc` verifies and deletes it, finds marked-but-unrecorded ones, `du` counts its size | an adapter in `svalka.py` |
+| **Managed** | `gc` verifies and deletes it, finds marked-but-unrecorded ones, `du` counts its size | an adapter in `svalkalib/resources.py` |
 
 Start every new kind at the **reported** level: add a marking convention to the table in
 the skill README. Write an adapter only when cleanup can be made exact and safe.
@@ -49,8 +49,7 @@ All of these must hold. If one doesn't, keep it reported.
 
 ## Writing an adapter
 
-Adapters live in `skills/svalka/bin/svalka.py`, section "resources", registered in
-`ADAPTERS`. Stdlib only, Python 3.8+, all three OSes (return `False` from `available()`
+Adapters live in `skills/svalka/bin/svalkalib/resources.py`, registered in `ADAPTERS`. Stdlib only, Python 3.8+, all three OSes (return `False` from `available()`
 where the system doesn't exist). Interface, following `SimctlAdapter`:
 
 ```python
@@ -93,4 +92,4 @@ Rules:
       instance afterwards.
 - [ ] Tested where the tool is missing: `available()` is false and nothing breaks.
 - [ ] `CHANGELOG.md` entry; a new managed kind is a **MINOR** release. Its "Upgrade" line
-      says to copy `svalka.py` and refresh the README and rules block.
+      says to copy `bin/` and refresh the README and rules block.

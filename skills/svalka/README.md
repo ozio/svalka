@@ -20,7 +20,8 @@ The same layout is used on every disk that has a `.svalka/` folder:
   README.md                        # this file (main root only)
   VERSION                          # installed Svalka version (main root only)
   volumes.toml                     # registry of disks (main root only)
-  bin/svalka.py                    # hooks and CLI (main root only)
+  bin/svalka.py                    # hooks and CLI, entry point (main root only)
+  bin/svalkalib/                   # its code, a module per command (main root only)
   gc.log                           # what cleanup removed (main root only)
   shared/                          # for all agents
   <agent>/                         # claude, codex, grok, qwen, gemini, …
@@ -288,7 +289,8 @@ README use `~` and `/`; on Windows `~` is `%USERPROFILE%`, and `/` works in most
 | Free space | `df -h` | `df -h` | `Get-PSDrive -PSProvider FileSystem` |
 | Python for `svalka.py` | `/opt/homebrew/bin/python3` or `/usr/bin/python3` | `/usr/bin/python3` | full path to `python.exe` (or `py -3`) |
 
-**Hooks.** `bin/svalka.py` is one script for all three, Python 3.8+, stdlib only. Register
+**Hooks.** `bin/svalka.py` (with its code in `bin/svalkalib/`) is the same for all three,
+Python 3.8+, stdlib only. Register
 it with an explicit interpreter, not by its shebang: `<python> <root>/bin/svalka.py hook
 start <agent>` (and `hook prompt`, `hook end`); `svalka.py install-hooks --python <python>`
 writes these for every installed agent. On Windows write the paths with forward

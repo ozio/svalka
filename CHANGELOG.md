@@ -16,6 +16,15 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+- `gc`, `doctor`, `du` and `res` no longer crash on a manifest whose `resources` holds
+  something other than an object (a `null`, for example): such entries are skipped. `gc
+  --apply` crashed after it had removed files but before it wrote `gc.log`, so the log stayed
+  empty and cleaned sessions were not marked.
+- `gc` writes `gc.log` even when the resources step fails; the failure is logged as a note.
+
+**Upgrade:** replace `<root>/bin/svalkalib/` with the skill's `bin/svalkalib/` and copy
+`VERSION` to the root.
+
 ## [0.4.2] — 2026-12-08
 
 - `bin/svalka.py` is split up: it stays the entry point (hooks and every command run it as

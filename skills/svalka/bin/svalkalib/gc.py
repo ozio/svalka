@@ -9,7 +9,7 @@ from .common import (
     ensure_private, iso, read_json, root_dir, run, tree_size, write_json,
 )
 from .resources import ADAPTERS, parse_res_name
-from .sessions import last_active_ts, manifests, save_manifest, session_dirs
+from .sessions import last_active_ts, manifest_resources, manifests, save_manifest, session_dirs
 from .volumes import mounted_roots
 
 
@@ -192,7 +192,10 @@ def cmd_gc(args):
         trim_cache(r, vol, plan, apply)
 
     # 6. Resources outside the folders (simulators, containers, …).
-    gc_resources(states, idle_rel, plan, apply, notes)
+    try:
+        gc_resources(states, idle_rel, plan, apply, notes)
+    except Exception as e:                       # the files are already gone: still write gc.log
+        notes.append(f"resources skipped: {e!r}")
 
     if apply:
         for d, m in all_m:
@@ -236,7 +239,7 @@ def gc_resources(states, idle_rel, plan, apply, notes):
         rel_of[(m.get("agent"), str(m.get("session_id") or "")[:8].lower())] = (rel, d, m)
         idle = time.time() - last_active_ts(m, d)
         changed = False
-        for r in m.get("resources") or []:
+        for r in manifest_resources(m):
             if r.get("removed") or r.get("lifetime") == "keep":
                 continue
             lt = r.get("lifetime", "work")
@@ -282,7 +285,7 @@ def gc_resources(states, idle_rel, plan, apply, notes):
             continue
         if kind not in caches:
             caches[kind] = a.snapshot()
-        recorded = {r.get("id") for _, m in manifests() for r in m.get("resources") or []}
+        recorded = {r.get("id") for _, m in manifests() for r in manifest_resources(m)}
         for r in a.marked(caches[kind]):
             if r["id"] in recorded:
                 continue

@@ -5,7 +5,7 @@ import re
 
 from .common import IS_WIN, LEGACY_ROOT_NAME, read_json, read_text, root_dir, version
 from .resources import ADAPTERS
-from .sessions import manifests, session_dirs
+from .sessions import manifest_resources, manifests, session_dirs
 from .volumes import load_toml, mounted_roots, resolve_volume
 
 
@@ -122,7 +122,7 @@ def cmd_doctor(args):
     if not broken:
         say("ok", "all manifests readable")
     manual_dead = [r for _, m in manifests() if m.get("state") == "dead"
-                   for r in m.get("resources") or [] if not r.get("removed") and r.get("lifetime") != "keep"
+                   for r in manifest_resources(m) if not r.get("removed") and r.get("lifetime") != "keep"
                    and not (ADAPTERS.get(r.get("kind")) and ADAPTERS[r["kind"]].available())]
     for r in manual_dead:
         say("WARN", f"resource of a cleaned session still recorded: {r.get('kind')} {r.get('name') or r.get('id')}"
@@ -131,7 +131,7 @@ def cmd_doctor(args):
         if not a.available():
             continue
         snap = a.snapshot()
-        recorded = {r.get("id") for _, m in manifests() for r in m.get("resources") or []}
+        recorded = {r.get("id") for _, m in manifests() for r in manifest_resources(m)}
         for r in a.marked(snap):
             if r["id"] not in recorded:
                 say("WARN", f"unrecorded {kind} with the Svalka mark: {r['name']} ({r['id']})")

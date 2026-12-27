@@ -36,6 +36,11 @@ def manifests(root=None):
     return out
 
 
+def manifest_resources(m):
+    """The recorded resources. Agents write manifests by hand: skip entries that aren't objects."""
+    return [r for r in m.get("resources") or [] if isinstance(r, dict)]
+
+
 def project_root(cwd):
     if not cwd or not os.path.isdir(cwd):
         return cwd or None

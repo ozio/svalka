@@ -5,7 +5,7 @@ import re
 import shutil
 
 from .common import IS_MAC, iso, opt, run, safe_id, tree_size
-from .sessions import manifests, parse_session, save_manifest, session_manifest
+from .sessions import manifest_resources, manifests, parse_session, save_manifest, session_manifest
 
 
 # Artifacts that can't live in a folder (simulators, containers, processes, branches, cloud
@@ -95,7 +95,7 @@ def record_resource(agent, sid, res):
     d, m = session_manifest(agent, sid)
     if m is None:
         raise SystemExit(f"can't read the manifest in {d}")
-    lst = [r for r in m.get("resources") or [] if r.get("id") != res["id"] or r.get("kind") != res["kind"]]
+    lst = [r for r in manifest_resources(m) if r.get("id") != res["id"] or r.get("kind") != res["kind"]]
     res.setdefault("created", iso())
     lst.append(res)
     m["resources"] = lst
@@ -130,7 +130,7 @@ def cmd_res(args):
         agent, sid = parse_session(opt(rest, "--session"))
         rid = opt(rest, "--id")
         d, m = session_manifest(agent, sid, create=False)
-        for r in (m or {}).get("resources") or []:
+        for r in manifest_resources(m or {}):
             if r.get("id") == rid and not r.get("removed"):
                 a = ADAPTERS.get(r.get("kind"))
                 if a and a.available():
@@ -148,7 +148,7 @@ def cmd_res(args):
     show_all = "--all" in rest
     cache = {}
     for d, m in manifests():
-        for r in m.get("resources") or []:
+        for r in manifest_resources(m):
             if r.get("removed") and not show_all:
                 continue
             a = ADAPTERS.get(r.get("kind"))

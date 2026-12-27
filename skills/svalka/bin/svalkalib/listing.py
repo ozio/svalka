@@ -5,7 +5,7 @@ import os
 
 from .common import CLASSES, human, opt, tree_size
 from .resources import ADAPTERS
-from .sessions import last_active_ts, manifests
+from .sessions import last_active_ts, manifest_resources, manifests
 from .volumes import free_gib, mounted_roots
 
 
@@ -85,7 +85,7 @@ def cmd_du(args):
             if not a.available():
                 continue
             snap = a.snapshot()
-            live = [r for _, m in manifests() for r in m.get("resources") or []
+            live = [r for _, m in manifests() for r in manifest_resources(m)
                     if r.get("kind") == kind and not r.get("removed") and a.status(r, snap) == "alive"]
             if live:
                 print(f"  resources: {len(live)} {kind}, {human(sum(a.size(r, snap) for r in live))} outside the root")

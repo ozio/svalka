@@ -21,9 +21,14 @@ Write upcoming changes under `[Unreleased]`.
   --apply` crashed after it had removed files but before it wrote `gc.log`, so the log stayed
   empty and cleaned sessions were not marked.
 - `gc` writes `gc.log` even when the resources step fails; the failure is logged as a note.
+- Manifests that start with a UTF-8 BOM (PowerShell writes one) are read like any other.
+  Before, `gc` never cleaned these sessions and hooks did not update their manifests.
+- Windows: `gc` removes read-only files too, so a `work/` with a git clone in it goes away
+  completely.
+- `gc.log` says `failed` instead of `remove` when something is still there after the removal.
 
 **Upgrade:** replace `<root>/bin/svalkalib/` with the skill's `bin/svalkalib/` and copy
-`VERSION` to the root.
+`README.md` and `VERSION` to the root.
 
 ## [0.4.2] — 2026-12-08
 

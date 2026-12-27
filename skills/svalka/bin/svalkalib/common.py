@@ -77,7 +77,7 @@ def read_text(path):
 
 
 def read_json(path):
-    with open(path, encoding="utf-8") as f:
+    with open(path, encoding="utf-8-sig") as f:   # PowerShell writes UTF-8 with a BOM
         return json.load(f)
 
 

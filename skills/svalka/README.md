@@ -184,7 +184,8 @@ asked to) removes it. Marking conventions for common ones:
 ## Cleanup
 
 `svalka.py gc` (dry run) / `svalka.py gc --apply`. The SessionStart hook also runs it in
-the background at most every 6 hours. Removals are logged to `gc.log`.
+the background at most every 6 hours. Removals are logged to `gc.log`; `failed` there means
+that something is still in place.
 
 - **Conversation deleted** (its `transcript_path` is gone and not archived, and the
   session has been idle for an hour): everything except `keep/` and `manifest.json`; the

@@ -2,10 +2,12 @@
 import glob
 import os
 import shutil
+import stat
+import sys
 import time
 
 from .common import (
-    CACHE_MIN_FREE_GB, CACHE_MIN_FREE_PCT, DEAD_GRACE, GIB, STALE_DAYS, TMP_MAX_AGE, WORK_DAYS,
+    CACHE_MIN_FREE_GB, CACHE_MIN_FREE_PCT, DEAD_GRACE, GIB, IS_WIN, STALE_DAYS, TMP_MAX_AGE, WORK_DAYS,
     ensure_private, iso, read_json, root_dir, run, tree_size, write_json,
 )
 from .resources import ADAPTERS, parse_res_name
@@ -55,21 +57,42 @@ def remove_worktree(path, plan, apply):
     plan.append(("remove", path, "clean worktree, via git worktree remove"))
     if apply and repo:
         run(["git", "-C", repo, "worktree", "remove", path], timeout=30)
+    if apply:
+        check_removed(path, plan)
+
+
+def check_removed(path, plan):
+    """The log must not claim a removal that didn't happen: turn the last entry into 'failed'."""
+    if os.path.lexists(path):
+        plan[-1] = ("failed", path, plan[-1][2] + "; not (fully) removed: files in use or no access")
+
+
+def delete_tree(path):
+    """rmtree that goes on after errors and, on Windows, clears read-only flags (.git/objects)."""
+    def retry(func, p, _exc):
+        if IS_WIN and func in (os.unlink, os.remove, os.rmdir) and not os.path.islink(p):
+            try:
+                os.chmod(p, stat.S_IWRITE)
+                func(p)
+            except OSError:
+                pass
+    shutil.rmtree(path, **{"onexc" if sys.version_info >= (3, 12) else "onerror": retry})
 
 
 def rm(path, plan, why, apply):
     for action, planned, _ in plan:              # already covered by a removed parent
-        if action == "remove" and (path == planned or path.startswith(planned.rstrip("/\\") + os.sep)):
+        if action in ("remove", "failed") and (path == planned or path.startswith(planned.rstrip("/\\") + os.sep)):
             return
     plan.append(("remove", path, why))
     if apply:
         if os.path.isdir(path) and not os.path.islink(path):
-            shutil.rmtree(path, ignore_errors=True)
+            delete_tree(path)
         else:
             try:
                 os.remove(path)
             except OSError:
                 pass
+        check_removed(path, plan)
 
 
 def clean_session_dir(d, plan, apply, why):

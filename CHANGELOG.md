@@ -16,6 +16,8 @@ Write upcoming changes under `[Unreleased]`.
 
 ## [Unreleased]
 
+## [0.4.3] — 2026-12-28
+
 - `gc`, `doctor`, `du` and `res` no longer crash on a manifest whose `resources` holds
   something other than an object (a `null`, for example): such entries are skipped. `gc
   --apply` crashed after it had removed files but before it wrote `gc.log`, so the log stayed
